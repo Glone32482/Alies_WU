@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Alias Online — играй с друзьями по ссылке</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+<style>
+  :root{
+    --bg:#1c1430; --bg2:#2a2046; --panel:#332757;
+    --card:#fff8ec; --ink:#241b3a;
+    --accent:#ffd644; --ok:#3ddc97; --bad:#ff6b7a;
+    --muted:#9d92c4; --line:#453a70;
+    --t1:#ffd644; --t2:#3ddc97; --t3:#6ea8ff; --t4:#ff8ad4;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:#f3efff;
+    font-family:'Manrope',sans-serif;
+    background-image:radial-gradient(circle at 20% 10%, #2e2354 0%, transparent 45%),
+                     radial-gradient(circle at 85% 90%, #251a45 0%, transparent 50%);
+    min-height:100dvh; display:flex; flex-direction:column;
+  }
+  .wrap{width:100%; max-width:560px; margin:0 auto; padding:18px 16px 28px; flex:1; display:flex; flex-direction:column}
+  h1,h2,.disp{font-family:'Unbounded',sans-serif}
+  .screen{display:none; flex:1; flex-direction:column}
+  .screen.on{display:flex}
+  .logo{font-family:'Unbounded'; font-weight:900; font-size:34px; letter-spacing:-1px; line-height:1}
+  .logo .a{color:var(--accent)}
+  .sub{color:var(--muted); margin-top:8px; font-size:14px}
+  .btn{
+    display:block; width:100%; border:none; cursor:pointer;
+    font-family:'Unbounded'; font-weight:700; font-size:15px;
+    padding:16px; border-radius:16px; margin-top:12px;
+    background:var(--accent); color:var(--ink);
+    box-shadow:0 4px 0 #c9a51f; transition:transform .06s;
+  }
+  .btn:active{transform:translateY(3px); box-shadow:0 1px 0 #c9a51f}
+  .btn.ghost{background:var(--panel); color:#f3efff; box-shadow:0 4px 0 #1e1638}
+  .btn.ok{background:var(--ok); box-shadow:0 4px 0 #1e9c67; color:#0c2b1e}
+  .btn.bad{background:var(--bad); box-shadow:0 4px 0 #b03a49; color:#3a0d14}
+  .btn:disabled{opacity:.45; cursor:default}
+  input[type=text]{
+    width:100%; padding:15px 16px; border-radius:14px; border:2px solid var(--line);
+    background:var(--bg2); color:#fff; font-family:'Manrope'; font-weight:600; font-size:16px;
+    margin-top:12px; outline:none;
+  }
+  input[type=text]:focus{border-color:var(--accent)}
+  .center{display:flex; flex-direction:column; justify-content:center; flex:1}
+  .row{display:flex; gap:10px}
+  .row .btn{flex:1}
+  .tag{display:inline-block; background:var(--panel); border-radius:999px; padding:6px 14px; font-size:13px; font-weight:800; color:var(--muted)}
+  .roomcode{font-family:'Unbounded'; font-weight:900; font-size:30px; letter-spacing:6px; color:var(--accent)}
+  .sharebox{
+    margin-top:14px; background:var(--bg2); border:2px dashed var(--line); border-radius:16px;
+    padding:14px; text-align:center;
+  }
+  .sharebox small{color:var(--muted); display:block; margin-bottom:6px; font-weight:600}
+  .link{word-break:break-all; font-size:13px; color:#cfc6f5}
+  .teams{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px}
+  .team{
+    background:var(--bg2); border-radius:16px; padding:12px; border:2px solid transparent;
+    min-height:110px; cursor:pointer;
+  }
+  .team h3{font-family:'Unbounded'; font-size:13px; font-weight:700; display:flex; align-items:center; gap:8px}
+  .dot{width:10px; height:10px; border-radius:50%}
+  .team ul{list-style:none; margin-top:8px}
+  .team li{font-size:14px; font-weight:600; padding:3px 0; color:#e8e2ff}
+  .team li.me{color:var(--accent)}
+  .team .score{float:right; font-family:'Unbounded'; font-weight:900; font-size:20px}
+  .hint{color:var(--muted); font-size:13px; margin-top:10px; text-align:center}
+  .settings{margin-top:16px}
+  .set{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line)}
+  .set label{font-weight:800; font-size:14px}
+  .opts{display:flex; gap:6px}
+  .opt{
+    background:var(--bg2); border:2px solid var(--line); color:var(--muted);
+    border-radius:10px; padding:6px 10px; font-weight:800; font-size:13px; cursor:pointer;
+  }
+  .opt.sel{border-color:var(--accent); color:var(--accent)}
+  /* ---- Игровая карта ---- */
+  .deck{position:relative; flex:1; display:flex; align-items:center; justify-content:center; min-height:260px; margin:10px 0}
+  .cardback, .card{
+    position:absolute; width:min(88%,420px); aspect-ratio:5/3.4; border-radius:24px;
+  }
+  .cardback{background:#efe5cf; transform:rotate(-4deg) translateY(8px); opacity:.5}
+  .cardback.b2{transform:rotate(3deg) translateY(4px); opacity:.75}
+  .card{
+    background:var(--card); color:var(--ink);
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    padding:20px; box-shadow:0 14px 40px rgba(0,0,0,.45);
+    transform:rotate(-1deg);
+  }
+  .card .w{font-family:'Unbounded'; font-weight:900; font-size:clamp(26px,8vw,44px); line-height:1.1; word-break:break-word}
+  .timerline{height:10px; border-radius:999px; background:var(--bg2); overflow:hidden; margin-top:6px}
+  .timerline i{display:block; height:100%; background:var(--accent); width:100%; border-radius:999px; transition:width 1s linear}
+  .bigtimer{font-family:'Unbounded'; font-weight:900; font-size:64px; text-align:center}
+  .statusbar{display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:14px; color:var(--muted)}
+  .live{display:flex; gap:14px; justify-content:center; margin-top:8px; font-family:'Unbounded'; font-weight:700; font-size:15px}
+  .live .g{color:var(--ok)} .live .s{color:var(--bad)}
+  /* ---- Разбор ---- */
+  .review{list-style:none; margin-top:12px; max-height:46dvh; overflow-y:auto}
+  .review li{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--bg2); border-radius:12px; padding:11px 14px; margin-bottom:8px;
+    font-weight:800; cursor:pointer;
+  }
+  .review li .st{font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px}
+  .review li.yes .st{background:rgba(61,220,151,.18); color:var(--ok)}
+  .review li.no .st{background:rgba(255,107,122,.18); color:var(--bad)}
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    background:#fff; color:var(--ink); font-weight:800; padding:10px 18px; border-radius:999px;
+    opacity:0; pointer-events:none; transition:opacity .25s; font-size:14px; z-index:50;
+  }
+  .toast.on{opacity:1}
+  .crown{font-size:52px; text-align:center}
+  .winner{font-family:'Unbounded'; font-weight:900; font-size:30px; text-align:center; margin-top:8px}
+  .scorelist{margin-top:18px}
+  .scorelist .team{cursor:default; min-height:0}
+  .topbar{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px}
+  .pill{font-size:12px; font-weight:800; color:var(--muted)}
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ГЛАВНАЯ -->
+  <div class="screen on" id="s-menu">
+    <div class="center">
+      <div class="logo">ALIAS<span class="a">.</span></div>
+      <div class="sub">Объясняй слова — команда угадывает. Онлайн, по ссылке, без регистрации.</div>
+      <input type="text" id="myname" maxlength="16" placeholder="Твоё имя">
+      <button class="btn" id="b-create">Создать комнату</button>
+      <div class="row">
+        <input type="text" id="joincode" maxlength="6" placeholder="Код комнаты" style="flex:1; text-transform:uppercase">
+        <button class="btn ghost" id="b-join" style="flex:0 0 42%; margin-top:12px">Войти</button>
+      </div>
+      <div class="hint" id="menu-hint"></div>
+    </div>
+  </div>
+
+  <!-- ЛОББИ -->
+  <div class="screen" id="s-lobby">
+    <div class="topbar">
+      <span class="tag">Комната</span>
+      <span class="roomcode" id="lobby-code"></span>
+    </div>
+    <div class="sharebox">
+      <small>Скинь друзьям ссылку — они попадут сразу в комнату</small>
+      <div class="link" id="share-link"></div>
+      <button class="btn ghost" id="b-copy" style="margin-top:10px; padding:10px">Скопировать ссылку</button>
+    </div>
+    <div class="hint">Тапни по команде, чтобы перейти в неё</div>
+    <div class="teams" id="lobby-teams"></div>
+    <div class="settings" id="host-settings">
+      <div class="set"><label>Время раунда</label>
+        <div class="opts" data-key="time"><span class="opt" data-v="30">30с</span><span class="opt sel" data-v="60">60с</span><span class="opt" data-v="90">90с</span></div></div>
+      <div class="set"><label>Играем до</label>
+        <div class="opts" data-key="goal"><span class="opt" data-v="20">20</span><span class="opt sel" data-v="30">30</span><span class="opt" data-v="50">50</span></div></div>
+      <div class="set"><label>Штраф за пропуск</label>
+        <div class="opts" data-key="pen"><span class="opt sel" data-v="1">−1</span><span class="opt" data-v="0">нет</span></div></div>
+      <div class="set" style="border:none"><label>Слова</label>
+        <div class="opts" data-key="dict"><span class="opt sel" data-v="mix">Микс</span><span class="opt" data-v="easy">Лёгкие</span><span class="opt" data-v="hard">Сложные</span></div></div>
+    </div>
+    <button class="btn" id="b-start">Начать игру</button>
+    <div class="hint" id="lobby-hint"></div>
+  </div>
+
+  <!-- ПОДГОТОВКА ХОДА -->
+  <div class="screen" id="s-prep">
+    <div class="center" style="text-align:center">
+      <span class="tag" id="prep-team" style="margin:0 auto"></span>
+      <h2 class="disp" style="font-size:26px; margin-top:14px">Объясняет<br><span id="prep-name" style="color:var(--accent)"></span></h2>
+      <p class="hint" id="prep-sub"></p>
+      <div class="scorelist teams" id="prep-scores" style="grid-template-columns:1fr 1fr"></div>
+      <button class="btn" id="b-go" style="margin-top:22px">Поехали!</button>
+    </div>
+  </div>
+
+  <!-- РАУНД -->
+  <div class="screen" id="s-round">
+    <div class="statusbar"><span id="r-who"></span><span id="r-time" style="color:var(--accent)"></span></div>
+    <div class="timerline"><i id="r-bar"></i></div>
+    <!-- вид объясняющего -->
+    <div id="r-explainer" style="display:none; flex:1; flex-direction:column">
+      <div class="deck">
+        <div class="cardback"></div><div class="cardback b2"></div>
+        <div class="card"><div class="w" id="r-word"></div></div>
+      </div>
+      <div class="row">
+        <button class="btn bad" id="b-skip">Пропуск</button>
+        <button class="btn ok" id="b-guess">Угадано!</button>
+      </div>
+    </div>
+    <!-- вид зрителя -->
+    <div id="r-viewer" style="display:none; flex:1; flex-direction:column; justify-content:center; text-align:center">
+      <div class="bigtimer" id="r-bigtime">60</div>
+      <p class="hint" id="r-viewhint"></p>
+      <div class="live"><span class="g">✓ <b id="lv-g">0</b></span><span class="s">✗ <b id="lv-s">0</b></span></div>
+    </div>
+  </div>
+
+  <!-- РАЗБОР -->
+  <div class="screen" id="s-review">
+    <h2 class="disp" style="font-size:20px">Итоги хода</h2>
+    <p class="hint" style="text-align:left" id="rv-hint">Тапни по слову, чтобы поменять результат</p>
+    <ul class="review" id="rv-list"></ul>
+    <div class="statusbar" style="margin-top:8px"><span>Очков за ход:</span><span class="disp" id="rv-sum" style="font-size:22px; color:var(--accent)"></span></div>
+    <button class="btn" id="b-confirm">Дальше</button>
+  </div>
+
+  <!-- ПОБЕДА -->
+  <div class="screen" id="s-win">
+    <div class="center" style="text-align:center">
+      <div class="crown">🏆</div>
+      <div class="winner" id="win-name"></div>
+      <div class="scorelist teams" id="win-scores" style="grid-template-columns:1fr 1fr"></div>
+      <button class="btn" id="b-again">Ещё партию</button>
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= СЛОВАРЬ ================= */
+const D_EASY = ("дом,кошка,собака,стол,стул,окно,дверь,машина,велосипед,яблоко,банан,хлеб,молоко,вода,чай,кофе,сахар,соль,ложка,вилка,"+
+"нож,тарелка,чашка,кровать,подушка,одеяло,лампа,телефон,телевизор,компьютер,книга,ручка,карандаш,бумага,школа,учитель,врач,больница,аптека,магазин,"+
+"рынок,деньги,кошелёк,ключ,замок,лестница,лифт,балкон,крыша,стена,пол,потолок,зеркало,шкаф,полка,ковёр,цветок,дерево,трава,лес,"+
+"река,море,озеро,гора,солнце,луна,звезда,небо,облако,дождь,снег,ветер,гроза,радуга,зима,весна,лето,осень,утро,вечер,"+
+"ночь,день,неделя,месяц,год,часы,будильник,календарь,праздник,подарок,торт,свеча,шарик,игрушка,кукла,мяч,футбол,хоккей,плавание,бег,"+
+"прыжок,танец,песня,музыка,гитара,пианино,барабан,скрипка,театр,кино,мультфильм,герой,сказка,дракон,принцесса,король,крепость,рыцарь,меч,щит,"+
+"лошадь,корова,свинья,курица,петух,утка,гусь,овца,коза,кролик,мышь,крыса,ёж,белка,заяц,лиса,волк,медведь,тигр,лев,"+
+"слон,жираф,зебра,обезьяна,кенгуру,пингвин,дельфин,кит,акула,рыба,краб,осьминог,черепаха,лягушка,змея,ящерица,паук,муравей,пчела,бабочка,"+
+"комар,муха,жук,птица,воробей,голубь,ворона,сова,орёл,попугай,яйцо,гнездо,перо,крыло,хвост,лапа,нос,глаз,ухо,рот,"+
+"зуб,язык,волосы,голова,шея,плечо,рука,палец,нога,колено,спина,живот,сердце,кровь,кость,кожа,улыбка,слеза,смех,сон,"+
+"мама,папа,бабушка,дедушка,брат,сестра,сын,дочь,семья,друг,сосед,гость,имя,письмо,конверт,марка,открытка,почта,посылка,газета,"+
+"журнал,новости,фотография,камера,картина,краска,кисточка,ножницы,клей,пластилин,мыло,шампунь,полотенце,ванна,душ,туалет,зубная щётка,расчёска,бритва,духи,"+
+"куртка,пальто,шапка,шарф,перчатки,варежки,свитер,рубашка,футболка,платье,юбка,брюки,джинсы,шорты,носки,ботинки,кроссовки,сапоги,тапочки,ремень,"+
+"пуговица,молния,карман,сумка,рюкзак,чемодан,зонт,очки,кольцо,браслет,серьги,бусы,корона,суп,каша,салат,котлета,картошка,морковь,"+
+"лук,чеснок,помидор,огурец,капуста,свёкла,перец,тыква,кабачок,гриб,ягода,клубника,малина,вишня,виноград,арбуз,дыня,апельсин,лимон,груша,"+
+"слива,персик,ананас,кокос,орех,мёд,варенье,конфета,шоколад,печенье,мороженое,пирог,блины,сыр,масло,колбаса,сосиска,мясо,рис,макароны,"+
+"пицца,бутерброд,завтрак,обед,ужин,кухня,плита,духовка,холодильник,чайник,кастрюля,сковорода,миксер,стакан,бутылка,банка,пакет,коробка,мусор,ведро,"+
+"швабра,пылесос,утюг,стиральная машина,поезд,вагон,вокзал,билет,самолёт,аэропорт,корабль,лодка,якорь,парус,автобус,остановка,трамвай,троллейбус,метро,такси,"+
+"грузовик,трактор,мотоцикл,самокат,ролики,коньки,лыжи,санки,дорога,мост,светофор,пешеход,перекрёсток,парк,скамейка,качели,горка,песочница,фонтан,площадь,"+
+"улица,город,деревня,страна,карта,флаг,глобус,пляж,песок,ракушка,волна,остров,пальма,палатка,костёр,рыбалка,удочка,грибник,корзина,огород,"+
+"сад,лопата,грабли,лейка,семена,урожай,газонокосилка,забор,ворота,колодец,печка,дым,зола,спичка,фонарик,батарейка,провод,розетка,лампочка,кнопка").split(",");
+
+const D_MED = ("храп,свадьба,юбилей,очередь,скидка,реклама,витрина,примерочная,касса,чек,кредит,зарплата,отпуск,командировка,собеседование,резюме,начальник,коллега,совещание,дедлайн,"+
+"отчёт,презентация,принтер,сканер,степлер,скрепка,папка,архив,пароль,интернет,сайт,ссылка,браузер,вкладка,экран,клавиатура,мышка,наушники,микрофон,колонки,"+
+"зарядка,батарея,вспышка,селфи,смайлик,сообщение,звонок,гудок,автоответчик,роуминг,антенна,спутник,робот,дрон,пульт,джойстик,приставка,уровень,рекорд,проигрыш,"+
+"победа,ничья,жеребьёвка,судья,штраф,пенальти,вратарь,трибуна,болельщик,чемпионат,медаль,кубок,пьедестал,тренер,разминка,мышцы,гантели,штанга,тренажёр,скакалка,"+
+"марафон,финиш,старт,эстафета,спринт,прыжок с парашютом,альпинист,вершина,экспедиция,компас,бинокль,палуба,каюта,шторм,маяк,гавань,причал,круиз,экскурсия,гид,"+
+"сувенир,виза,паспорт,таможня,багаж,рейс,посадка,взлёт,стюардесса,пилот,штурвал,турбулентность,иллюминатор,парашют,вертолёт,ракета,космос,скафандр,невесомость,орбита,"+
+"планета,комета,метеорит,телескоп,созвездие,затмение,галактика,инопланетянин,лаборатория,микроскоп,пробирка,эксперимент,формула,молекула,атом,магнит,электричество,ток,напряжение,изобретение,"+
+"патент,чертёж,инженер,архитектор,фундамент,кирпич,цемент,подъёмный кран,котлован,новостройка,ремонт,обои,плитка,штукатурка,гвоздь,молоток,отвёртка,дрель,пила,рубанок,"+
+"верстак,гараж,подвал,чердак,кладовка,антресоль,домофон,подъезд,этаж,квартира,коммуналка,общежитие,ипотека,переезд,новоселье,соседи сверху,ссора,примирение,извинение,комплимент,"+
+"свидание,букет,признание,помолвка,кольцо обручальное,медовый месяц,годовщина,ревность,развод,алименты,наследство,завещание,нотариус,адвокат,суд,приговор,свидетель,улика,отпечатки,детектив,"+
+"погоня,наручники,тюрьма,побег,заложник,выкуп,ограбление,сейф,сигнализация,охранник,камера наблюдения,шпион,маскировка,пароль-шифр,разведка,агент,штаб,генерал,приказ,парад,"+
+"салют,оркестр,дирижёр,репетиция,премьера,антракт,кулисы,занавес,аплодисменты,бис,автограф,поклонник,знаменитость,папарацци,интервью,сцена,гримёрка,костюмер,суфлёр,декорации,"+
+"кастинг,дубль,режиссёр,оператор,монтаж,трейлер,сериал,сезон,серия,спойлер,титры,озвучка,субтитры,бестселлер,тираж,издательство,редактор,черновик,вдохновение,псевдоним,"+
+"цитата,эпиграф,рифма,басня,пословица,загадка,кроссворд,ребус,викторина,подсказка,шпаргалка,экзамен,зачёт,диплом,стипендия,каникулы,перемена,школьный звонок,дневник,двойка,"+
+"пятёрка,домашка,парта,доска,мел,указка,атлас,контрольная,переэкзаменовка,выпускной,первоклассник,ранец,продлёнка,столовая,вахтёр,гардероб,сменка,школьная линейка,хор,кружок,"+
+"олимпиада,гербарий,циркуль,опыты,переменка,детсад,тихий час,воспитатель,утренник,хоровод,снегурочка,дед мороз,подарки под ёлкой,гирлянда,мишура,снеговик,снежки,сосулька,гололёд,метель,"+
+"проталина,подснежник,ледоход,капель,скворечник,субботник,шашлык,дача,теплица,рассада,сорняки,полив,газон,гамак,беседка,мангал,комары на даче,велопрогулка,поход,привал,"+
+"ночёвка,спальник,котелок,тушёнка,гитара у костра,страшилки,роса,рассвет,закат,звездопад,желание,примета,суеверие,гадание,гороскоп,сонник,привидение,домовой,русалка,леший,"+
+"богатырь,кощей,жар-птица,ковёр-самолёт,скатерть-самобранка,шапка-невидимка,волшебная палочка,заклинание,зелье,эликсир,фея,гном,тролль,вампир,оборотень,зомби,мумия,пирамида,фараон,сфинкс,"+
+"иероглиф,папирус,амфора,гладиатор,колизей,тога,легион,викинг,драккар,рыцарский турнир,доспехи,забрало,герб,трон,мантия,скипетр,бал,карета,кучер,менуэт").split(",");
+
+const D_HARD = ("ностальгия,компромисс,интуиция,дежавю,харизма,сарказм,ирония,парадокс,дилемма,аллегория,"+
+"метафора,гипербола,каламбур,плагиат,цензура,пропаганда,манипуляция,шантаж,ультиматум,бойкот,"+
+"саботаж,забастовка,петиция,референдум,коалиция,оппозиция,бюрократия,коррупция,лоббирование,монополия,"+
+"инфляция,девальвация,банкротство,аукцион,дивиденды,инвестиция,стартап,франшиза,логистика,аутсорсинг,"+
+"фриланс,прокрастинация,мотивация,амбиции,перфекционизм,трудоголик,выгорание,медитация,осознанность,подсознание,"+
+"гипноз,фобия,клаустрофобия,паранойя,бессонница,лунатик,адреналин,иммунитет,диагноз,плацебо,"+
+"эпидемия,карантин,вакцина,антибиотик,аллергия,анестезия,реанимация,донор,трансплантация,рентген,"+
+"ультразвук,генетика,клонирование,мутация,эволюция,инстинкт,рефлекс,гравитация,инерция,трение,"+
+"вакуум,лазер,радиация,изотоп,антивещество,телепортация,гипотеза,аксиома,теорема,алгоритм,"+
+"шифрование,хакер,вирус компьютерный,спам,фишинг,нейросеть,искусственный интеллект,виртуальная реальность,голограмма,криптовалюта,"+
+"блокчейн,стриминг,подкаст,мем,хайп,тренд,флешмоб,челлендж,хештег,блогер,"+
+"репост,лайк,подписчик,бан,троллинг,анонимность,репутация,имидж,этикет,дресс-код,"+
+"фуршет,дегустация,гурман,вегетарианец,диета,калории,холестерин,детокс,суперфуд,фастфуд,"+
+"полуфабрикат,консервант,рецептура,ферментация,карамелизация,аль денте,фламбе,сомелье,бариста,капучино,"+
+"эспрессо,декаф,энергетик,похмелье,тост,тамада,серенада,импровизация,экспромт,репертуар,"+
+"фальцет,унисон,какофония,акустика,резонанс,вибрация,частота,децибел,эхо,беруши,"+
+"шумоизоляция,перфоратор соседа,ремонт по выходным,очередь в поликлинике,запись к врачу,страховка,полис,страховой случай,неустойка,расписка,"+
+"доверенность,бюллетень,перепись,статистика,погрешность,вероятность,закономерность,случайность,судьба,фатализм,"+
+"оптимизм,пессимизм,цинизм,альтруизм,эгоизм,эмпатия,толерантность,предубеждение,стереотип,дискриминация,"+
+"привилегия,иерархия,авторитет,менталитет,мировоззрение,идеология,утопия,антиутопия,цивилизация,глобализация,"+
+"урбанизация,мегаполис,агломерация,инфраструктура,коммуникация,дипломатия,нейтралитет,суверенитет,эмиграция,ассимиляция,"+
+"диаспора,полиглот,акцент,диалект,жаргон,сленг,табу,эвфемизм,абракадабра,скороговорка,"+
+"палиндром,анаграмма,криптограмма,головоломка,лабиринт,тупик,перепутье,ориентир,горизонт,перспектива,"+
+"иллюзия,мираж,галлюцинация,фантасмагория,абстракция,минимализм,авангард,китч,шедевр,подделка,"+
+"экспертиза,реставрация,экспонат,вернисаж,инсталляция,перформанс,пантомима,бутафория,ракурс,силуэт,"+
+"контраст,палитра,колорит,текстура,орнамент,каллиграфия,гравюра,фреска,мозаика,витраж").split(",");
+
+/* ================= УТИЛИТЫ ================= */
+const $ = s => document.querySelector(s);
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const genCode = () => Array.from({length:5}, () => CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]).join("");
+const PREFIX = "alias-ru-v1-";
+const TCOLORS = ["var(--t1)","var(--t2)","var(--t3)","var(--t4)"];
+const TNAMES = ["Жёлтые","Мятные","Синие","Розовые"];
+let toastT;
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),1800); }
+function show(id){ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on")); $(id).classList.add("on"); }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+/* ================= СОСТОЯНИЕ ================= */
+let peer=null, conns={}, hostConn=null;
+let isHost=false, myId=null, roomCode=null;
+let deck=[]; // только у хоста
+let localTimer=null;
+
+let S = null; // общее состояние, рассылается хостом
+function newState(){
+  return {
+    screen:"lobby",
+    players:{},          // id -> {name, team}
+    teams:[{score:0},{score:0}],
+    settings:{time:60, goal:30, pen:1, dict:"mix"},
+    turn:null,           // {team, explainerId, endsAt, words:[{w,ok}], idx, running}
+    circleTurns:0,
+    winner:null
+  };
+}
+
+/* ================= СЕТЬ ================= */
+function hostBroadcast(){
+  const payload = JSON.stringify({t:"state", s:S});
+  Object.values(conns).forEach(c => { try{ c.send(payload); }catch(e){} });
+  render();
+}
+function sendToHost(msg){
+  if(isHost){ handleAction(myId, msg); }
+  else if(hostConn && hostConn.open){ hostConn.send(JSON.stringify(msg)); }
+}
+
+function createRoom(name){
+  roomCode = genCode(); isHost = true; myId = "host";
+  peer = new Peer(PREFIX + roomCode);
+  peer.on("open", () => {
+    S = newState();
+    S.players[myId] = {name, team:0};
+    updateURL(); hostBroadcast(); show("#s-lobby"); render();
+  });
+  peer.on("connection", c => {
+    c.on("data", raw => { let m; try{ m=JSON.parse(raw); }catch(e){ return; } 
+      if(m.t==="join"){ conns[c.peer]=c; handleAction(c.peer, m); }
+      else if(conns[c.peer]) handleAction(c.peer, m);
+    });
+    c.on("close", () => { delete conns[c.peer]; if(S && S.players[c.peer]){ S.players[c.peer].off=true; hostBroadcast(); } });
+  });
+  peer.on("error", e => { toast("Ошибка сети: "+e.type); });
+}
+
+function joinRoom(code, name){
+  roomCode = code.toUpperCase(); isHost=false;
+  peer = new Peer();
+  peer.on("open", id => {
+    myId = id;
+    hostConn = peer.connect(PREFIX + roomCode, {reliable:true});
+    hostConn.on("open", () => { hostConn.send(JSON.stringify({t:"join", name})); updateURL(); });
+    hostConn.on("data", raw => { let m; try{ m=JSON.parse(raw); }catch(e){ return; }
+      if(m.t==="state"){ const first = !S; S=m.s; if(first) show(screenFor(S.screen)); render(); }
+    });
+    hostConn.on("close", () => toast("Связь с хостом потеряна"));
+  });
+  peer.on("error", e => {
+    if(e.type==="peer-unavailable") toast("Комната не найдена. Проверь код.");
+    else toast("Ошибка сети: "+e.type);
+  });
+}
+function updateURL(){
+  const u = new URL(location.href); u.searchParams.set("room", roomCode);
+  history.replaceState(null,"",u.toString());
+}
+
+/* ================= ЛОГИКА (только хост) ================= */
+function buildDeck(){
+  const d = S.settings.dict;
+  let pool = d==="easy" ? [...D_EASY] : d==="hard" ? [...D_MED, ...D_HARD] : [...D_EASY, ...D_MED, ...D_HARD];
+  return shuffle(pool);
+}
+function drawWord(){
+  if(!deck.length) deck = buildDeck();
+  return deck.pop();
+}
+function teamPlayers(t){ return Object.entries(S.players).filter(([id,p])=>p.team===t && !p.off).map(([id,p])=>({id,...p})); }
+
+function handleAction(fromId, m){
+  if(!S) return;
+  switch(m.t){
+    case "join": {
+      // возвращение по тому же имени
+      const old = Object.entries(S.players).find(([id,p]) => p.off && p.name===m.name);
+      if(old){ const [oid,op] = old; S.players[fromId] = {name:op.name, team:op.team}; delete S.players[oid]; }
+      else S.players[fromId] = {name:(m.name||"Игрок").slice(0,16), team:(Object.keys(S.players).length)%S.teams.length};
+      break;
+    }
+    case "team": if(S.screen==="lobby" && m.v>=0 && m.v<S.teams.length) S.players[fromId].team = m.v; break;
+    case "set": if(fromId==="host" && S.screen==="lobby"){ S.settings[m.k] = m.v; deck=[]; } break;
+    case "start": {
+      if(fromId!=="host" || S.screen!=="lobby") break;
+      const filled = S.teams.map((_,i)=>teamPlayers(i).length);
+      if(filled.filter(n=>n>0).length < 2){ break; }
+      deck = buildDeck();
+      S.teams.forEach(t=>t.score=0); S.winner=null; S.circleTurns=0;
+      startPrep(0);
+      break;
+    }
+    case "go": {
+      if(S.screen!=="prep") break;
+      if(fromId!==S.turn.explainerId && fromId!=="host") break;
+      S.turn.words=[]; S.turn.running=true;
+      S.turn.current = drawWord();
+      S.turn.endsAt = Date.now() + S.settings.time*1000;
+      S.screen="round";
+      hostStartTimer();
+      break;
+    }
+    case "word": {
+      if(S.screen!=="round" || !S.turn.running) break;
+      if(fromId!==S.turn.explainerId) break;
+      S.turn.words.push({w:S.turn.current, ok:!!m.ok});
+      S.turn.current = drawWord();
+      break;
+    }
+    case "toggle": {
+      if(S.screen!=="review") break;
+      if(fromId!==S.turn.explainerId && fromId!=="host") break;
+      const it = S.turn.words[m.i]; if(it) it.ok = !it.ok;
+      break;
+    }
+    case "confirm": {
+      if(S.screen!=="review") break;
+      if(fromId!==S.turn.explainerId && fromId!=="host") break;
+      S.teams[S.turn.team].score = Math.max(0, S.teams[S.turn.team].score + turnSum());
+      S.circleTurns++;
+      const activeTeams = S.teams.map((_,i)=>i).filter(i=>teamPlayers(i).length>0);
+      if(S.circleTurns % activeTeams.length === 0){
+        const best = Math.max(...S.teams.map(t=>t.score));
+        if(best >= S.settings.goal){
+          S.winner = S.teams.findIndex(t=>t.score===best);
+          S.screen="win"; break;
+        }
+      }
+      startPrep(nextTeam(S.turn.team));
+      break;
+    }
+    case "again": if(fromId==="host" && S.screen==="win"){ S.screen="lobby"; S.turn=null; } break;
+  }
+  hostBroadcast();
+}
+function nextTeam(cur){
+  const active = S.teams.map((_,i)=>i).filter(i=>teamPlayers(i).length>0);
+  const pos = active.indexOf(cur);
+  return active[(pos+1) % active.length];
+}
+function startPrep(teamIdx){
+  const ps = teamPlayers(teamIdx);
+  S.teams[teamIdx].expIdx = ((S.teams[teamIdx].expIdx ?? -1) + 1) % ps.length;
+  const explainer = ps[S.teams[teamIdx].expIdx];
+  S.turn = {team:teamIdx, explainerId:explainer.id, explainerName:explainer.name, words:[], running:false, current:null, endsAt:0};
+  S.screen="prep";
+}
+function turnSum(){
+  const pen = S.settings.pen;
+  return S.turn.words.reduce((a,w)=> a + (w.ok?1:-pen), 0);
+}
+function hostStartTimer(){
+  clearInterval(localTimer);
+  localTimer = setInterval(()=>{
+    if(!S || S.screen!=="round") { clearInterval(localTimer); return; }
+    if(Date.now() >= S.turn.endsAt){
+      clearInterval(localTimer);
+      S.turn.running=false; S.screen="review";
+      hostBroadcast();
+    }
+  }, 250);
+}
+
+/* ================= РЕНДЕР ================= */
+function screenFor(sc){ return {lobby:"#s-lobby", prep:"#s-prep", round:"#s-round", review:"#s-review", win:"#s-win"}[sc] || "#s-lobby"; }
+
+let viewTimer=null;
+function render(){
+  if(!S) return;
+  show(screenFor(S.screen));
+  clearInterval(viewTimer);
+
+  if(S.screen==="lobby"){
+    $("#lobby-code").textContent = roomCode;
+    const link = location.origin + location.pathname + "?room=" + roomCode;
+    $("#share-link").textContent = link;
+    $("#host-settings").style.display = isHost ? "block" : "none";
+    $("#b-start").style.display = isHost ? "block" : "none";
+    $("#lobby-hint").textContent = isHost ? "Не закрывай вкладку — комната живёт, пока открыта у хоста" : "Ждём, когда хост начнёт игру";
+    // настройки
+    document.querySelectorAll(".opts").forEach(box=>{
+      const k=box.dataset.key;
+      box.querySelectorAll(".opt").forEach(o=>{
+        o.classList.toggle("sel", String(S.settings[k])===o.dataset.v);
+      });
+    });
+    // команды
+    const box = $("#lobby-teams"); box.innerHTML="";
+    S.teams.forEach((t,i)=>{
+      const div=document.createElement("div"); div.className="team";
+      div.innerHTML = `<h3><span class="dot" style="background:${TCOLORS[i]}"></span>${TNAMES[i]}</h3><ul>`+
+        teamPlayers(i).map(p=>`<li class="${p.id===myId?'me':''}">${esc(p.name)}${p.id===myId?" (ты)":""}</li>`).join("")+`</ul>`;
+      div.onclick = ()=> sendToHost({t:"team", v:i});
+      box.appendChild(div);
+    });
+  }
+
+  if(S.screen==="prep"){
+    const t=S.turn;
+    $("#prep-team").innerHTML = `<span class="dot" style="background:${TCOLORS[t.team]}; display:inline-block; margin-right:6px"></span>${TNAMES[t.team]}`;
+    $("#prep-name").textContent = t.explainerName;
+    const mine = t.explainerId===myId;
+    $("#prep-sub").textContent = mine ? "Ты объясняешь! Слова увидишь только ты." : "Приготовься угадывать. Слова видит только "+t.explainerName+".";
+    $("#b-go").style.display = (mine||isHost) ? "block" : "none";
+    renderScores("#prep-scores");
+  }
+
+  if(S.screen==="round"){
+    const t=S.turn, mine = t.explainerId===myId;
+    $("#r-who").textContent = t.explainerName + " · " + TNAMES[t.team];
+    $("#r-explainer").style.display = mine ? "flex" : "none";
+    $("#r-viewer").style.display = mine ? "none" : "flex";
+    if(mine) $("#r-word").textContent = t.current || "…";
+    $("#r-viewhint").textContent = "Угадывает команда «"+TNAMES[t.team]+"»";
+    const total = S.settings.time*1000;
+    const tick = ()=>{
+      const left = Math.max(0, t.endsAt - Date.now());
+      const sec = Math.ceil(left/1000);
+      $("#r-time").textContent = sec+" с";
+      $("#r-bigtime").textContent = sec;
+      $("#r-bar").style.width = (left/total*100)+"%";
+      $("#lv-g").textContent = t.words.filter(w=>w.ok).length;
+      $("#lv-s").textContent = t.words.filter(w=>!w.ok).length;
+    };
+    tick(); viewTimer=setInterval(tick, 500);
+  }
+
+  if(S.screen==="review"){
+    const t=S.turn, canEdit = (t.explainerId===myId || isHost);
+    $("#rv-hint").style.display = canEdit ? "block" : "none";
+    $("#b-confirm").style.display = canEdit ? "block" : "none";
+    const ul=$("#rv-list"); ul.innerHTML="";
+    t.words.forEach((w,i)=>{
+      const li=document.createElement("li"); li.className = w.ok?"yes":"no";
+      li.innerHTML = `<span>${esc(w.w)}</span><span class="st">${w.ok?"угадано":"пропуск"}</span>`;
+      if(canEdit) li.onclick = ()=> sendToHost({t:"toggle", i});
+      ul.appendChild(li);
+    });
+    const s=turnSum(); $("#rv-sum").textContent = (s>0?"+":"")+s;
+  }
+
+  if(S.screen==="win"){
+    $("#win-name").textContent = "Победили "+TNAMES[S.winner]+"!";
+    renderScores("#win-scores");
+    $("#b-again").style.display = isHost ? "block" : "none";
+  }
+}
+function renderScores(sel){
+  const box=$(sel); box.innerHTML="";
+  S.teams.forEach((t,i)=>{
+    if(!teamPlayers(i).length && !t.score) return;
+    const d=document.createElement("div"); d.className="team";
+    d.innerHTML=`<h3><span class="dot" style="background:${TCOLORS[i]}"></span>${TNAMES[i]}<span class="score" style="color:${TCOLORS[i]}">${t.score}</span></h3>`;
+    box.appendChild(d);
+  });
+}
+function esc(s){ return String(s).replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c])); }
+
+/* ================= СОБЫТИЯ ================= */
+$("#b-create").onclick = ()=>{
+  const name = $("#myname").value.trim();
+  if(!name) return toast("Введи имя");
+  localStorage.setItem("alias_name", name);
+  $("#menu-hint").textContent="Создаём комнату…";
+  createRoom(name);
+};
+$("#b-join").onclick = ()=>{
+  const name = $("#myname").value.trim();
+  const code = $("#joincode").value.trim().toUpperCase();
+  if(!name) return toast("Введи имя");
+  if(code.length<4) return toast("Введи код комнаты");
+  localStorage.setItem("alias_name", name);
+  $("#menu-hint").textContent="Подключаемся…";
+  joinRoom(code, name);
+};
+$("#b-copy").onclick = ()=>{
+  navigator.clipboard.writeText($("#share-link").textContent).then(()=>toast("Ссылка скопирована"));
+};
+document.querySelectorAll(".opts").forEach(box=>{
+  box.addEventListener("click", e=>{
+    const o=e.target.closest(".opt"); if(!o||!isHost) return;
+    const k=box.dataset.key; let v=o.dataset.v;
+    if(k!=="dict") v=+v;
+    sendToHost({t:"set", k, v});
+  });
+});
+$("#b-start").onclick = ()=>{
+  const filled = S.teams.map((_,i)=>teamPlayers(i).length).filter(n=>n>0).length;
+  if(filled<2) return toast("Нужны игроки минимум в двух командах");
+  sendToHost({t:"start"});
+};
+$("#b-go").onclick = ()=> sendToHost({t:"go"});
+$("#b-guess").onclick = ()=> sendToHost({t:"word", ok:true});
+$("#b-skip").onclick  = ()=> sendToHost({t:"word", ok:false});
+$("#b-confirm").onclick = ()=> sendToHost({t:"confirm"});
+$("#b-again").onclick = ()=> sendToHost({t:"again"});
+
+/* автозаход по ссылке ?room=XXXX */
+(function init(){
+  const saved = localStorage.getItem("alias_name"); if(saved) $("#myname").value = saved;
+  const room = new URL(location.href).searchParams.get("room");
+  if(room){ $("#joincode").value = room.toUpperCase(); $("#menu-hint").textContent = "Тебя пригласили в комнату "+room.toUpperCase()+" — введи имя и жми «Войти»"; }
+})();
+</script>
+</body>
+</html>
